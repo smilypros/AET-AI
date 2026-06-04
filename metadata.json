@@ -1,0 +1,6 @@
+{
+  "name": "aet ide",
+  "description": "Desktop-native AI engineering workstation and playground powered by the Puter.js SDK, Anthropic's Claude family, and MCP protocols.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

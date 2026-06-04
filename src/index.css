@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+@theme {
+  --color-aet-bg: #0b0d10;
+  --color-aet-sidebar: #12151a;
+  --color-aet-field: #161a22;
+}
