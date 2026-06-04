@@ -16,6 +16,8 @@ interface SidebarProps {
   onSelectSession: (id: string) => void;
   onCreateSession: () => void;
   onDeleteSession: (id: string) => void;
+  user?: any;
+  onSignOut?: () => void;
 }
 
 export default function Sidebar({
@@ -32,6 +34,8 @@ export default function Sidebar({
   onSelectSession,
   onCreateSession,
   onDeleteSession,
+  user,
+  onSignOut,
 }: SidebarProps) {
   return (
     <aside className="w-80 border-r border-white/5 bg-aet-sidebar flex flex-col h-full text-zinc-400 shrink-0">
@@ -43,9 +47,9 @@ export default function Sidebar({
           </div>
           <div>
             <h1 className="text-sm font-semibold text-[#E4E4E7] tracking-tight flex items-center gap-1">
-              aet ide
+              AET Workspace
             </h1>
-            <p className="text-[10px] font-mono text-indigo-400">Core Stream + MCP Link</p>
+            <p className="text-[10px] font-mono text-indigo-400">AET Automation Engine</p>
           </div>
         </div>
       </div>
@@ -122,21 +126,23 @@ export default function Sidebar({
             </select>
           </div>
 
-          {/* Temperature slider */}
+          {/* Temperature dropdown for mobile friendliness */}
           <div className="space-y-1.5">
-            <div className="flex justify-between text-xs font-medium">
-              <span className="text-zinc-400 font-mono">Thermal Variance</span>
+            <div className="flex justify-between text-xs font-semibold">
+              <span className="text-zinc-400">Thermal Variance</span>
               <span className="font-mono text-indigo-400 font-bold">{temperature.toFixed(2)}</span>
             </div>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
+            <select
               value={temperature}
               onChange={(e) => setTemperature(parseFloat(e.target.value))}
-              className="w-full accent-indigo-505 cursor-pointer"
-            />
+              className="w-full bg-aet-field border border-white/5 text-zinc-300 text-xs rounded-md p-2 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all cursor-pointer font-sans"
+              id="temperature-selector"
+            >
+              <option value="0.2">Precise & Focused (0.20)</option>
+              <option value="0.5">Structured & Balanced (0.50)</option>
+              <option value="0.7">Standard Orchestrator (0.70)</option>
+              <option value="1.0">Creative & Exploratory (1.00)</option>
+            </select>
           </div>
 
           {/* Steam toggle */}
@@ -168,13 +174,38 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* Puter Info Footer */}
-      <div className="p-4 bg-aet-bg border-t border-white/5 text-zinc-500 text-[10px] space-y-1 font-mono">
-        <div className="flex items-center gap-1.5 text-emerald-500 font-semibold mb-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          AET Tunnel Bridge: SECURE
+      {/* Profile display footer with log out */}
+      <div className="p-4 bg-[#111215] border-t border-white/[0.05] flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 overflow-hidden">
+            <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0">
+              <span className="text-xs font-bold text-indigo-400 font-mono">
+                {user?.username ? user.username.substring(0, 2).toUpperCase() : 'AET'}
+              </span>
+            </div>
+            <div className="overflow-hidden">
+              <p className="text-[11px] font-bold text-zinc-100 truncate leading-tight font-sans">
+                {user?.username || 'AET Developer'}
+              </p>
+              <p className="text-[9px] text-[#71717A] truncate font-mono">
+                {user?.email || 'developer@automationempire.test'}
+              </p>
+            </div>
+          </div>
+          {onSignOut && (
+            <button
+              onClick={onSignOut}
+              className="text-[9px] font-mono text-zinc-400 hover:text-red-400 font-bold uppercase tracking-wider bg-white/[0.02] border border-white/5 hover:bg-red-400/5 px-2 py-1 rounded transition-all cursor-pointer shrink-0"
+              title="Terminate Stream Active Session"
+            >
+              Sign Out
+            </button>
+          )}
         </div>
-        <div className="text-zinc-500 text-[10px] leading-tight font-sans">No third-party key variables. Streaming sessions are piped natively over AET secure broker local loopback.</div>
+        <div className="h-[1px] bg-white/[0.05] my-1"></div>
+        <div className="text-zinc-500 text-[10px] leading-tight font-sans">
+          Connection broker secure over AET Automation Engine.
+        </div>
       </div>
     </aside>
   );

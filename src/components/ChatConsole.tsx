@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   Send, Sparkles, RefreshCw, Cpu, Bot, Zap, AlertTriangle, PlayCircle, 
-  Paperclip, FileText, Music, Film, Image as ImageIcon, Sliders as SlidersHorizontal, Loader2, CheckCircle2 
+  Paperclip, FileText, Music, Film, Image as ImageIcon, Sliders as SlidersHorizontal, Loader2, CheckCircle2, Terminal
 } from 'lucide-react';
 import { Message, ModelOption, UploadedFile } from '../types';
 
@@ -145,19 +145,42 @@ function CodeHighlighter({ code, language }: CodeHighlighterProps) {
   };
 
   return (
-    <div className="relative group my-3 rounded-md overflow-hidden border border-white/5 bg-[#161a22] font-mono select-text text-[13px] w-full max-w-full">
-      <button
-        onClick={handleCopy}
-        className="absolute top-2 right-2 z-10 px-2 py-0.5 rounded bg-[#12151a]/85 border border-white/5 text-zinc-400 hover:text-white transition-all text-[10px] cursor-pointer font-sans opacity-60 hover:opacity-100 group-hover:opacity-100"
-      >
-        {copied ? 'Copied' : 'Copy'}
-      </button>
-      {language && (
-        <div className="px-4 py-1.5 bg-[#12151a]/40 border-b border-white/5 select-none text-[9px] text-[#52525B] font-semibold tracking-wider font-mono uppercase">
-          {language}
+    <div className="my-4 rounded-xl overflow-hidden border border-white/[0.08] bg-[#161a22] font-mono select-text text-[13px] w-full max-w-full shadow-lg">
+      {/* Premium Container Header with large copy buttons */}
+      <div className="flex items-center justify-between px-4 py-2 bg-[#101216] border-b border-white/[0.08] select-none h-11">
+        <div className="flex items-center gap-2">
+          <Terminal className="w-4 h-4 text-indigo-400" />
+          <span className="text-[11px] text-zinc-400 font-semibold tracking-wider font-mono uppercase">
+            {language || 'code'}
+          </span>
         </div>
-      )}
-      <div className="p-4 overflow-x-auto text-zinc-300 antialiased whitespace-pre font-mono text-[13px] leading-relaxed">
+        
+        <button
+          onClick={handleCopy}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-sans transition-all cursor-pointer select-none active:scale-95 ${
+            copied
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 font-medium animate-fadeIn'
+              : 'bg-white/[0.03] border-white/[0.08] text-zinc-300 hover:bg-white/[0.08] hover:text-white'
+          }`}
+          style={{ minHeight: '34px' }}
+        >
+          {copied ? (
+            <>
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Copied!</span>
+            </>
+          ) : (
+            <>
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+              </svg>
+              <span>Copy Code</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      <div className="p-4 overflow-x-auto text-zinc-300 antialiased whitespace-pre font-mono text-[13px] leading-relaxed bg-[#111215]">
         {renderHighlighted()}
       </div>
     </div>
@@ -226,6 +249,7 @@ interface ChatConsoleProps {
   onSendMessage: (txt: string, files?: UploadedFile[]) => Promise<void>;
   isGenerating: boolean;
   onClearChat: () => void;
+  user?: any;
 }
 
 const CONVERSATION_SUGGESTIONS = [
@@ -244,6 +268,7 @@ export default function ChatConsole({
   onSendMessage,
   isGenerating,
   onClearChat,
+  user,
 }: ChatConsoleProps) {
   const [inputVal, setInputVal] = useState('');
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
@@ -337,7 +362,7 @@ export default function ChatConsole({
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-aet-bg border border-white/5 rounded-md overflow-hidden text-zinc-300 min-h-[500px]">
+    <div className="flex-1 flex flex-col bg-aet-bg border border-white/5 rounded-md overflow-hidden text-zinc-300 h-full min-h-0 w-full">
       {/* Console Subheader status banner */}
       <div className="bg-aet-sidebar px-4 py-3 border-b border-white/5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -385,12 +410,14 @@ export default function ChatConsole({
       >
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center p-8 text-center max-w-md mx-auto my-auto py-12">
-            <div className="bg-indigo-600/10 border border-indigo-500/20 p-3 rounded-md mb-4">
-              <Cpu className="w-8 h-8 text-indigo-400" />
+            <div className="bg-indigo-600/10 border border-indigo-500/20 p-4 rounded-2xl mb-4">
+              <Cpu className="w-10 h-10 text-indigo-400 animate-pulse" />
             </div>
-            <h3 className="text-sm font-semibold text-zinc-200 tracking-wide font-sans">AET Streaming Workstation Cluster</h3>
-            <p className="text-xs text-zinc-500 mt-1.5 leading-relaxed font-sans">
-              This panel interfaces directly with AET&apos;s high-density model endpoints via the secure local-loopback client proxy daemon.
+            <h3 className="text-xl font-bold text-zinc-100 tracking-tight font-sans">
+              Welcome back{user?.username ? `, ${user.username}` : ''}!
+            </h3>
+            <p className="text-sm text-zinc-400 mt-1.5 leading-relaxed font-sans">
+              What are you working on today?
             </p>
 
             {/* Config metadata metrics */}
@@ -449,10 +476,10 @@ export default function ChatConsole({
                   </span>
                 </div>
                 <div
-                  className={`p-3 rounded text-xs leading-relaxed font-sans ${
+                  className={`p-3 rounded-[8px] text-[14px] leading-relaxed font-sans ${
                     msg.role === 'user'
                       ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
-                      : 'bg-aet-sidebar text-zinc-300 border border-white/5'
+                      : 'bg-aet-msg text-zinc-300 border border-white/5'
                   }`}
                 >
                   {msg.files && msg.files.length > 0 && (
@@ -563,7 +590,7 @@ export default function ChatConsole({
               <span className="text-[10px] font-semibold text-zinc-500">
                 {selectedModel.name} is streaming...
               </span>
-              <div className="p-3 bg-aet-sidebar border border-white/5 rounded max-w-sm flex items-center gap-2">
+              <div className="p-3 bg-aet-msg border border-white/5 rounded-[8px] max-w-sm flex items-center gap-2">
                 <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
                 <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
                 <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
@@ -574,12 +601,12 @@ export default function ChatConsole({
       </div>
 
       {/* Input container box */}
-      <div className="p-3 bg-aet-sidebar border-t border-white/5">
-        <form onSubmit={handleSubmit} className="relative flex flex-col bg-[#161a22] border border-white/6 rounded-[8px] overflow-hidden focus-within:border-indigo-500/50 transition-all p-1.5">
+      <div className="p-3.5 bg-aet-sidebar border-t border-white/5 pb-5">
+        <form onSubmit={handleSubmit} className="relative flex flex-col bg-[#161a22] border border-white/[0.08] rounded-[24px] focus-within:border-indigo-500/50 transition-all p-3 pl-4 pr-3 shadow-inner">
           
           {/* File Badges Area inside the single clean box, above typing prompt */}
           {uploadedFiles.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 p-1.5 pb-2 mb-1.5 border-b border-white/5 bg-[#12151a]/30 rounded-t">
+            <div className="flex flex-wrap gap-1.5 pb-2 mb-2 border-b border-white/5 bg-[#12151a]/30 rounded-t">
               {uploadedFiles.map(file => (
                 <div key={file.id} className="flex items-center gap-1.5 bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-1 rounded-[6px] text-[10px] font-mono text-indigo-400 select-none">
                   {file.type === 'image' ? (
@@ -603,9 +630,9 @@ export default function ChatConsole({
           )}
 
           {/* Prompt typing line */}
-          <div className="flex items-center w-full gap-2 pl-1.5">
+          <div className="flex items-center w-full gap-2 pl-1">
             {/* Subtle unstyled paperclip icon that triggers file uploads */}
-            <label className="p-1 cursor-pointer text-zinc-500 hover:text-indigo-400 transition-colors shrink-0 flex items-center justify-center">
+            <label className="p-2 cursor-pointer text-zinc-400 hover:text-indigo-400 hover:bg-white/[0.05] rounded-full transition-all shrink-0 flex items-center justify-center font-sans" title="Attach file or media asset">
               <Paperclip className="w-4 h-4" />
               <input
                 type="file"
@@ -620,30 +647,31 @@ export default function ChatConsole({
               type="text"
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
-              placeholder={`Instruct ${selectedModel.name} over secure broker...`}
-              className="flex-1 bg-transparent border-none text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:ring-0 outline-none p-1.5 font-sans"
+              placeholder="What do you want to build today?"
+              className="flex-1 bg-transparent border-none text-sm text-zinc-150 placeholder-zinc-500 focus:outline-none focus:ring-0 outline-none p-1.5 font-sans"
               id="chat-textarea-input"
             />
             
             <button
               type="submit"
               disabled={(!inputVal.trim() && uploadedFiles.length === 0) || isGenerating}
-              className={`px-3.5 py-1.5 rounded-[6px] text-white font-semibold transition-all flex items-center justify-center shrink-0 cursor-pointer ${
+              className={`p-2.5 rounded-full text-white font-semibold transition-all flex items-center justify-center shrink-0 cursor-pointer active:scale-95 ${
                 (!inputVal.trim() && uploadedFiles.length === 0) || isGenerating
-                  ? 'bg-[#12151a] text-zinc-600 cursor-not-allowed border border-white/5'
-                  : 'bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 shadow-sm'
+                  ? 'bg-[#12151a] text-zinc-650 cursor-not-allowed border border-white/5'
+                  : 'bg-indigo-600 hover:bg-indigo-505 active:bg-indigo-700 shadow-lg'
               }`}
               id="btn-chat-send"
+              style={{ width: '38px', height: '38px' }}
             >
               <Send className="w-3.5 h-3.5" />
             </button>
           </div>
         </form>
-        <div className="mt-1.5 flex justify-between px-1">
+        <div className="mt-2 flex justify-between px-2">
           <span className="text-[10px] text-zinc-500">
-            Piped natively over the secure AET Core Streaming tunnel.
+            Secure stream encrypted over AET Link.
           </span>
-          <span className="text-[10px] text-zinc-400 font-mono">
+          <span className="text-[10px] text-zinc-500 font-mono">
             {stream ? 'Async Tokens Active' : 'Sequential Segment'}
           </span>
         </div>

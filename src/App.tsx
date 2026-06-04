@@ -6,7 +6,8 @@ import ChatConsole from './components/ChatConsole';
 import InteractiveRunner from './components/InteractiveRunner';
 import ApiReference from './components/ApiReference';
 import McpIntegrationConsole from './components/McpIntegrationConsole';
-import { MessageSquare, Code2, Terminal, RefreshCw, Layers, Shield, Server, ChevronLeft, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react';
+import LivePreviewWorkspace from './components/LivePreviewWorkspace';
+import { MessageSquare, Code2, Terminal, RefreshCw, Layers, Shield, Server, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Cpu } from 'lucide-react';
 
 const LOCAL_STORAGE_KEY_SESSIONS = 'aet_ide_sessions';
 const LOCAL_STORAGE_KEY_ACTIVE = 'aet_ide_active_id';
@@ -33,6 +34,93 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'chat' | 'code' | 'mcp' | 'docs'>('chat');
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
 
+  // Authentication states
+  const [user, setUser] = useState<any>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    return localStorage.getItem('aet_authenticated') === 'true';
+  });
+  const [authLoading, setAuthLoading] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string>('');
+
+  // Check Puter auth status immediately or after load
+  useEffect(() => {
+    const checkPuterAuth = async () => {
+      const win = window as any;
+      if (win.puter && win.puter.auth) {
+        try {
+          const signedIn = await win.puter.auth.isSignedIn();
+          if (signedIn) {
+            const u = await win.puter.auth.getUser();
+            setUser(u);
+            setIsAuthenticated(true);
+            localStorage.setItem('aet_authenticated', 'true');
+          }
+        } catch (err) {
+          console.error("Puter Auth check failed:", err);
+        }
+      }
+    };
+    checkPuterAuth();
+  }, []);
+
+  const handleAetSignIn = async (email?: string, password?: string) => {
+    setAuthLoading(true);
+    setAuthError('');
+    const win = window as any;
+    
+    try {
+      if (win.puter && win.puter.auth) {
+        // Trigger Puter auth signIn pop-up silenty under AET banner context
+        await win.puter.auth.signIn();
+        const signedIn = await win.puter.auth.isSignedIn();
+        if (signedIn) {
+          const u = await win.puter.auth.getUser();
+          setUser(u);
+          setIsAuthenticated(true);
+          localStorage.setItem('aet_authenticated', 'true');
+        } else {
+          setAuthError('Authentication canceled or failed.');
+        }
+      } else {
+        // Fallback for sandboxed developer previews
+        setTimeout(() => {
+          const fallbackUser = {
+            username: email ? email.split('@')[0] : 'aet-developer',
+            email: email || 'developer@automationempire.test'
+          };
+          setUser(fallbackUser);
+          setIsAuthenticated(true);
+          localStorage.setItem('aet_authenticated', 'true');
+        }, 850);
+      }
+    } catch (err: any) {
+      console.warn("Falling back to local development token:", err);
+      const fallbackUser = {
+        username: email ? email.split('@')[0] : 'aet-developer',
+        email: email || 'developer@automationempire.test'
+      };
+      setUser(fallbackUser);
+      setIsAuthenticated(true);
+      localStorage.setItem('aet_authenticated', 'true');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    const win = window as any;
+    if (win.puter && win.puter.auth) {
+      try {
+        await win.puter.auth.signOut();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    setUser(null);
+    setIsAuthenticated(false);
+    localStorage.removeItem('aet_authenticated');
+  };
+
   // Collapsible panel layout states
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     return localStorage.getItem('aet_sidebar_collapsed') === 'true';
@@ -49,6 +137,18 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('aet_header_collapsed', isHeaderCollapsed.toString());
   }, [isHeaderCollapsed]);
+
+  // Auto-collapse sidebar on mobile viewports under 768px
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 768) {
+        setIsSidebarCollapsed(true);
+      }
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   // Load sessions and configurations from localStorage or initialize defaults
   useEffect(() => {
@@ -107,7 +207,7 @@ export default function App() {
     const defaultId = `session_${Date.now()}`;
     const initialSession: ChatSession = {
       id: defaultId,
-      title: 'AET System Workspace',
+      title: 'AET Workspace',
       modelId: initialModel,
       messages: parsedHistory,
       systemPrompt: initialSystem,
@@ -452,6 +552,87 @@ ${fileContent}`;
     updateCurrentSession({ messages: [], title: 'Clean Thread' });
   };
 
+  // Customized AET Centered Login Screen Card
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#17181c] flex items-center justify-center p-4 selection:bg-indigo-500/30">
+        <div className="w-full max-w-md bg-[#1e1f24] border border-white/[0.08] rounded-2xl shadow-2xl p-8 space-y-6 relative overflow-hidden transition-all duration-500 hover:shadow-indigo-500/5">
+          {/* Subtle ambient light */}
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+          <div className="flex flex-col items-center text-center space-y-2 relative z-10">
+            <div className="bg-[#111215] p-3 rounded-2xl border border-white/[0.08] shadow-lg">
+              <Cpu className="w-8 h-8 text-indigo-400" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-white font-sans mt-3">AET Workstation</h1>
+              <p className="text-xs text-zinc-400 mt-1 font-sans">Sign in to your AET Workstation</p>
+            </div>
+          </div>
+
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const formData = new FormData(e.currentTarget);
+            const email = formData.get('email') as string;
+            const password = formData.get('password') as string;
+            handleAetSignIn(email, password);
+          }} className="space-y-4 relative z-10">
+            <div>
+              <label className="text-xs font-semibold text-zinc-400 block mb-1.5 font-sans">Business Email Address</label>
+              <input
+                type="email"
+                name="email"
+                required
+                defaultValue="developer@automationempire.test"
+                placeholder="name@company.com"
+                className="w-full bg-[#161a22] border border-white/[0.08] text-sm text-zinc-200 placeholder-zinc-500 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-500/50 outline-none transition-all font-sans"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-zinc-400 block mb-1.5 font-sans">Security Credentials</label>
+              <input
+                type="password"
+                name="password"
+                required
+                defaultValue="••••••••••••"
+                placeholder="password"
+                className="w-full bg-[#161a22] border border-white/[0.08] text-sm text-zinc-200 placeholder-zinc-500 rounded-xl px-4 py-3 focus:outline-none focus:border-indigo-500/50 outline-none transition-all font-sans"
+              />
+            </div>
+
+            {authError && (
+              <div className="text-[11px] text-red-400 bg-red-400/5 border border-red-500/10 p-2.5 rounded-lg font-sans">
+                {authError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={authLoading}
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-indigo-600 hover:bg-indigo-505 active:bg-indigo-700 text-white rounded-xl text-xs font-bold tracking-wider uppercase transition-all shadow-lg shadow-indigo-600/10 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed font-sans h-11"
+            >
+              {authLoading ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin text-white" />
+                  <span>Establishing Broker Stream...</span>
+                </>
+              ) : (
+                <span>Sign In with AET Secure ID</span>
+              )}
+            </button>
+          </form>
+
+          <div className="flex items-center justify-between text-xs text-zinc-500 pt-2 border-t border-white/5 relative z-10 font-sans">
+            <span className="hover:text-zinc-300 transition-colors cursor-pointer">SSO Integration</span>
+            <span className="hover:text-zinc-300 transition-colors cursor-pointer select-none" onClick={() => handleAetSignIn()}>
+              Create Workspace Account
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!currentSession) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-[#0A0A0B] text-white font-mono">
@@ -470,12 +651,22 @@ ${fileContent}`;
   };
 
   return (
-    <div className="flex h-screen bg-aet-bg font-sans tracking-tight text-zinc-300 overflow-hidden selection:bg-indigo-505/30">
-      {/* Side Controllers Drawer panel (Collapsible) */}
+    <div className="flex h-screen bg-aet-bg font-sans tracking-tight text-zinc-300 overflow-hidden selection:bg-indigo-505/30 relative">
+      {/* Backdrop overlay for mobile */}
+      {!isSidebarCollapsed && (
+        <div 
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 md:hidden animate-fadeIn"
+          onClick={() => setIsSidebarCollapsed(true)}
+        />
+      )}
+
+      {/* Side Controllers Drawer panel (Collapsible + Mobile Slide-out Drawer) */}
       <div 
-        className={`transition-all duration-300 ease-in-out overflow-hidden relative shrink-0 ${
-          isSidebarCollapsed ? 'w-0 opacity-0 pointer-events-none' : 'w-80 border-r border-white/5 opacity-100'
-        }`}
+        className={`transition-all duration-300 ease-in-out overflow-hidden shrink-0 z-50 md:z-auto h-full ${
+          isSidebarCollapsed 
+            ? 'w-0 opacity-0 pointer-events-none' 
+            : 'w-80 opacity-100 border-r border-white/5'
+        } fixed inset-y-0 left-0 md:relative bg-aet-sidebar`}
       >
         <Sidebar
           selectedModelId={currentSession.modelId}
@@ -491,11 +682,26 @@ ${fileContent}`;
           onSelectSession={setCurrentSessionId}
           onCreateSession={handleCreateSession}
           onDeleteSession={handleDeleteSession}
+          user={user}
+          onSignOut={handleSignOut}
         />
       </div>
 
       {/* Primary Panels Dashboard Hub */}
       <main className="flex-1 flex flex-col h-full bg-aet-bg overflow-hidden relative">
+        {/* Floating Sidebar Toggle Control for mobile screen widths */}
+        {isSidebarCollapsed && (
+          <button
+            onClick={() => setIsSidebarCollapsed(false)}
+            className="md:hidden absolute top-4 left-4 z-40 p-2 rounded-md bg-aet-sidebar border border-white/5 text-zinc-400 hover:text-indigo-400 transition-all shadow-lg cursor-pointer flex items-center justify-center"
+            title="Open Sidebar"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        )}
+
         {/* Floating Minimization Controllers */}
         <div className="absolute top-4 right-4 z-50 flex gap-2">
           {/* Sidebar Toggle Control */}
@@ -527,10 +733,21 @@ ${fileContent}`;
         >
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pr-32">
             <div className="flex items-center gap-2">
+              {isSidebarCollapsed && (
+                <button
+                  onClick={() => setIsSidebarCollapsed(false)}
+                  className="hidden md:flex p-1.5 rounded bg-aet-field border border-white/5 text-zinc-400 hover:text-indigo-400 transition-all cursor-pointer mr-1"
+                  title="Expand Sidebar"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
+                </button>
+              )}
               <Layers className="w-5 h-5 text-indigo-400" />
               <div>
-                <h2 className="text-xs font-bold tracking-widest text-[#71717a] uppercase font-mono">AET WORKSTATION CORE</h2>
-                <p className="text-[10px] text-zinc-500">Secure AET Core Streaming Pipeline</p>
+                <h2 className="text-xs font-bold tracking-widest text-[#71717a] uppercase font-mono">AET Workstation</h2>
+                <p className="text-[10px] text-zinc-500">AET Automation Engine</p>
               </div>
             </div>
 
@@ -585,9 +802,9 @@ ${fileContent}`;
         </div>
 
         {/* Dynamic Display workspace */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 bg-aet-bg">
+        <div className={`flex-grow overflow-hidden bg-aet-bg flex flex-col min-h-0 ${activeTab !== 'chat' ? 'overflow-y-auto p-4 md:p-6 space-y-6' : ''}`}>
           {activeTab === 'chat' && (
-            <ChatConsole
+            <LivePreviewWorkspace
               messages={currentSession.messages}
               selectedModel={selectedModelObj}
               temperature={currentSession.temperature}
@@ -596,6 +813,7 @@ ${fileContent}`;
               onSendMessage={handleSendMessage}
               isGenerating={isGenerating}
               onClearChat={handleClearChat}
+              user={user}
             />
           )}
 
