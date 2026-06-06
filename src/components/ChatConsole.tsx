@@ -647,7 +647,7 @@ export default function ChatConsole({
               type="text"
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
-              placeholder="What do you want to build today?"
+              placeholder="What are you working on today?"
               className="flex-1 bg-transparent border-none text-sm text-zinc-150 placeholder-zinc-500 focus:outline-none focus:ring-0 outline-none p-1.5 font-sans"
               id="chat-textarea-input"
             />

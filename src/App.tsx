@@ -128,6 +128,25 @@ export default function App() {
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState<boolean>(() => {
     return localStorage.getItem('aet_header_collapsed') === 'true';
   });
+  const [isMinimalMode, setIsMinimalMode] = useState<boolean>(() => {
+    const saved = localStorage.getItem('aet_minimal_ui_state');
+    return saved !== 'disabled';
+  });
+
+  const toggleMinimalInterface = () => {
+    setIsMinimalMode((prev) => {
+      const next = !prev;
+      localStorage.setItem('aet_minimal_ui_state', next ? 'enabled' : 'disabled');
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    (window as any).toggleMinimalInterface = toggleMinimalInterface;
+    return () => {
+      delete (window as any).toggleMinimalInterface;
+    };
+  }, []);
 
   // Track state to LocalStorage
   useEffect(() => {
@@ -651,7 +670,7 @@ ${fileContent}`;
   };
 
   return (
-    <div className="flex h-screen bg-aet-bg font-sans tracking-tight text-zinc-300 overflow-hidden selection:bg-indigo-505/30 relative">
+    <div className={`aet-container flex h-screen bg-aet-bg font-sans tracking-tight text-zinc-300 overflow-hidden selection:bg-indigo-505/30 relative ${isMinimalMode ? 'minimal-mode' : ''}`}>
       {/* Backdrop overlay for mobile */}
       {!isSidebarCollapsed && (
         <div 
@@ -662,10 +681,12 @@ ${fileContent}`;
 
       {/* Side Controllers Drawer panel (Collapsible + Mobile Slide-out Drawer) */}
       <div 
-        className={`transition-all duration-300 ease-in-out overflow-hidden shrink-0 z-50 md:z-auto h-full ${
+        className={`transition-all duration-300 ease-in-out overflow-hidden shrink-0 z-50 md:z-auto h-full sidebar ${
           isSidebarCollapsed 
             ? 'w-0 opacity-0 pointer-events-none' 
-            : 'w-80 opacity-100 border-r border-white/5'
+            : isMinimalMode 
+              ? 'w-[60px] border-r border-white/5' 
+              : 'w-80 opacity-100 border-r border-white/5'
         } fixed inset-y-0 left-0 md:relative bg-aet-sidebar`}
       >
         <Sidebar
@@ -704,6 +725,16 @@ ${fileContent}`;
 
         {/* Floating Minimization Controllers */}
         <div className="absolute top-4 right-4 z-50 flex gap-2">
+          {/* Minimal Mode Toggle Control */}
+          <button
+            onClick={toggleMinimalInterface}
+            className="p-1 px-2 hover:px-2.5 rounded bg-aet-sidebar border border-white/5 text-zinc-400 hover:text-indigo-400 transition-all hover:bg-aet-field shadow-lg cursor-pointer flex items-center gap-1 text-[9px] font-mono select-none"
+            title={isMinimalMode ? "Expand Full Workstation UI" : "Compress to Minimalist UI"}
+          >
+            <Cpu className={`w-3 h-3 ${isMinimalMode ? 'text-indigo-400 animate-pulse' : 'text-zinc-500'}`} />
+            <span>{isMinimalMode ? "MINIMAL" : "FULL"}</span>
+          </button>
+
           {/* Sidebar Toggle Control */}
           <button
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}

@@ -6,3 +6,42 @@
   --color-aet-field: #161a22;
   --color-aet-msg: #22242b;
 }
+
+/* --- High-Density Minimal Layout Overrides --- */
+.aet-container.minimal-mode .sidebar {
+    width: 60px !important;
+    padding: 12px 0 !important;
+    align-items: center !important;
+}
+
+/* Hide all text descriptions, sub-labels, and rule fields in minimal mode */
+.aet-container.minimal-mode .section-title,
+.aet-container.minimal-mode label,
+.aet-container.minimal-mode select,
+.aet-container.minimal-mode textarea,
+.aet-container.minimal-mode .config-row,
+.aet-container.minimal-mode .nav-tab span,
+.aet-container.minimal-mode .sidebar-btn span,
+.aet-container.minimal-mode .hide-in-minimal,
+.aet-container.minimal-mode .col-label {
+    display: none !important;
+}
+
+/* Force action buttons to shrink down into neat icon-only circles */
+.aet-container.minimal-mode .sidebar-btn,
+.aet-container.minimal-mode .nav-tab {
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 50% !important;
+    background: transparent !important;
+}
+
+/* Highlight hover states for the icon-only buttons */
+.aet-container.minimal-mode .sidebar-btn:hover,
+.aet-container.minimal-mode .nav-tab:hover {
+    background: rgba(255, 255, 255, 0.04) !important;
+}
