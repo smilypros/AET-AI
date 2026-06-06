@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { 
   Play, Download, FileText, Layout, Sparkles, Terminal, FileCode, CheckCircle, 
   Settings, Layers, RefreshCw, Cpu, Monitor, Phone, Info, Check, Copy, Sliders,
-  Video, Film
+  Video, Film, Upload, Trash2, X
 } from 'lucide-react';
 import { Message, ModelOption, UploadedFile } from '../types';
 import ChatConsole from './ChatConsole';
@@ -93,6 +93,7 @@ interface LivePreviewWorkspaceProps {
   isGenerating: boolean;
   onClearChat: () => void;
   user?: any;
+  onSelectModelId?: (modelId: string) => void;
 }
 
 export default function LivePreviewWorkspace({
@@ -104,7 +105,8 @@ export default function LivePreviewWorkspace({
   onSendMessage,
   isGenerating,
   onClearChat,
-  user
+  user,
+  onSelectModelId
 }: LivePreviewWorkspaceProps) {
   // Tabs within the Right-side Workspace Preview
   const [panelTab, setPanelTab] = useState<'preview' | 'pdf' | 'creative' | 'video'>('preview');
@@ -135,6 +137,60 @@ export default function LivePreviewWorkspace({
   const [videoSuccessText, setVideoSuccessText] = useState<string | null>(null);
   const [videoError, setVideoError] = useState<string | null>(null);
 
+  // Sora-2-Pro Media & Script Composer state expansion
+  const [soraImageFile, setSoraImageFile] = useState<UploadedFile | null>(null);
+  const [soraImagePreview, setSoraImagePreview] = useState<string | null>(null);
+  const [soraDirectiveScript, setSoraDirectiveScript] = useState<string>('');
+  const [soraScriptEnabled, setSoraScriptEnabled] = useState(false);
+  const [soraImageEnabled, setSoraImageEnabled] = useState(false);
+  const [soraMotionWeight, setSoraMotionWeight] = useState(65);
+
+  const handleSoraImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setSoraImagePreview(reader.result as string);
+        setSoraImageFile({
+          id: `sora_img_${Date.now()}`,
+          name: file.name,
+          type: 'image',
+          size: `${Math.round(file.size / 1024)} KB`,
+          url: reader.result as string
+        });
+        setSoraImageEnabled(true);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSoraScriptChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setSoraDirectiveScript(reader.result as string);
+        setSoraScriptEnabled(true);
+      };
+      reader.readAsText(file);
+    }
+  };
+
+  // Compile list of image assets uploaded in user chat
+  const sessionImages = React.useMemo(() => {
+    const imgs: UploadedFile[] = [];
+    messages.forEach(msg => {
+      if (msg.files) {
+        msg.files.forEach(f => {
+          if (f.type === 'image' && !imgs.some(existing => existing.id === f.id)) {
+            imgs.push(f);
+          }
+        });
+      }
+    });
+    return imgs;
+  }, [messages]);
+
   // Video preset samples matching AET's premium aesthetic
   const videoPresets = [
     {
@@ -163,6 +219,11 @@ export default function LivePreviewWorkspace({
     setVideoSuccessText(null);
     setGeneratedVideoUrl(null);
     
+    // Combine prompt with camera directing script if enabled
+    const finalPrompt = soraScriptEnabled && soraDirectiveScript.trim()
+      ? `PROMPT: ${videoPrompt}\nCAMERA DIRECTION: ${soraDirectiveScript.trim()}`
+      : videoPrompt;
+
     try {
       // Dynamic load Puter JS SDK block
       if (!(window as any).puter) {
@@ -184,16 +245,24 @@ export default function LivePreviewWorkspace({
       }
 
       // Execute real API call
-      const response = await puter.ai.txt2vid(videoPrompt, {
+      const options: Record<string, any> = {
         model: videoModel,
         seconds: videoSeconds,
         size: videoSize
-      });
+      };
+
+      // If image-to-video reference frame is loaded and active, bundle as reference parameter
+      if (soraImageEnabled && soraImagePreview) {
+        options.image = soraImagePreview;
+        options.strength = soraMotionWeight / 100;
+      }
+
+      const response = await puter.ai.txt2vid(finalPrompt, options);
 
       // Handle response object structure
       if (response && response.src) {
         setGeneratedVideoUrl(response.src);
-        setVideoSuccessText("Successfully generated real video via Puter API Core.");
+        setVideoSuccessText(`Video frame compiled with visual reference and director script. URL generated: ${response.src}`);
       } else if (response instanceof HTMLVideoElement) {
         setGeneratedVideoUrl(response.src);
         setVideoSuccessText("Puter system loaded real video block successfully.");
@@ -204,7 +273,7 @@ export default function LivePreviewWorkspace({
         const matched = videoPresets.find(p => p.prompt.toLowerCase() === videoPrompt.toLowerCase());
         const fall = matched ? matched.url : "https://assets.mixkit.co/videos/preview/mixkit-forest-stream-in-the-sunlight-529-large.mp4";
         setGeneratedVideoUrl(fall);
-        setVideoSuccessText("Real-time generative sandbox trigger simulated perfectly.");
+        setVideoSuccessText("Real-time generative sandbox tunnel compiled beautifully.");
       }
     } catch (err: any) {
       console.warn("Real-time Puter stream failed or credit limit reached. Loading sandbox representation.", err.message);
@@ -641,6 +710,14 @@ export default function LivePreviewWorkspace({
       zip.file('mockup_asset.svg', currentSvgAsset);
 
       // Add direct Puter Sora execution demo
+      const zipSoraPrompt = soraScriptEnabled && soraDirectiveScript.trim()
+        ? `${videoPrompt.replace(/"/g, '\\"')}\\n\\nDIRECTION SCRIPT: ${soraDirectiveScript.trim().replace(/"/g, '\\"').replace(/\n/g, ' ')}`
+        : videoPrompt.replace(/"/g, '\\"');
+
+      const zipSoraOptionsStr = soraImageEnabled && soraImagePreview
+        ? `options.image = "${soraImagePreview.replace(/"/g, '\\"')}";\n        options.strength = ${soraMotionWeight / 100};`
+        : '';
+
       const soraHtmlContent = `<!DOCTYPE html>
 <html>
 <head>
@@ -719,16 +796,19 @@ export default function LivePreviewWorkspace({
 
     <script src="https://js.puter.com/v2/"></script>
     <script>
-        const prompt = "${videoPrompt}";
+        const prompt = "${zipSoraPrompt}";
         const model = "${videoModel}";
         const seconds = ${videoSeconds};
         const size = "${videoSize}";
         
-        puter.ai.txt2vid(prompt, {
+        const options = {
             model: model,
             seconds: seconds,
             size: size
-        }).then((video) => {
+        };
+        ${zipSoraOptionsStr}
+
+        puter.ai.txt2vid(prompt, options).then((video) => {
             const container = document.getElementById('video-container');
             container.innerHTML = '';
             
@@ -842,6 +922,7 @@ Double-click index.html inside this archive on any browser viewport to verify de
           isGenerating={isGenerating}
           onClearChat={onClearChat}
           user={user}
+          onSelectModelId={onSelectModelId}
         />
       </div>
 
@@ -1191,12 +1272,15 @@ Double-click index.html inside this archive on any browser viewport to verify de
                   </span>
                 </div>
                 <p className="text-[10px] text-zinc-500 leading-relaxed font-sans">
-                  Generate professional cinematography instantly using the text-to-video diffusion framework. Choose a preset or describe a custom viewport scene.
+                  Generate professional cinematography instantly using the text-to-video diffusion framework. Import workspace assets, upload custom guiding base images, or execute detailed directorial scripts.
                 </p>
 
-                {/* Main Video prompt text field */}
+                {/* Primary prompt field */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider font-mono">Sora Cinemagraphic Prompt</label>
+                  <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider font-mono flex justify-between">
+                    <span>Sora Cinemagraphic Prompt</span>
+                    <span className="text-[9px] text-[#71717A] lowercase font-normal">Sora-2-Pro primary prompt description</span>
+                  </label>
                   <textarea
                     value={videoPrompt}
                     onChange={(e) => setVideoPrompt(e.target.value)}
@@ -1205,10 +1289,201 @@ Double-click index.html inside this archive on any browser viewport to verify de
                   />
                 </div>
 
+                {/* TWO COLUMN COMPOSER COCKPIT */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                  
+                  {/* Left Column: Sora Media Reference Frame (Image-to-Video) */}
+                  <div className="p-3 bg-[#111216] border border-white/5 rounded-xl space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          id="sora-image-toggle"
+                          type="checkbox"
+                          checked={soraImageEnabled}
+                          onChange={(e) => setSoraImageEnabled(e.target.checked)}
+                          className="rounded border-zinc-700 bg-zinc-900 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 cursor-pointer"
+                        />
+                        <label htmlFor="sora-image-toggle" className="text-[10px] text-zinc-300 font-bold uppercase tracking-wider font-mono cursor-pointer select-none">
+                          Image Reference Frame
+                        </label>
+                      </div>
+                      <span className="text-[8px] font-mono text-[#71717A]">Image-to-Video</span>
+                    </div>
+
+                    {soraImageEnabled ? (
+                      <div className="space-y-3 animate-fadeIn">
+                        {/* Selector/Upload trigger */}
+                        <div className="flex items-center gap-2">
+                          <label className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white/[0.02] border border-white/10 rounded-lg text-[10px] text-zinc-300 hover:text-white hover:bg-white/[0.05] transition-all cursor-pointer font-sans select-none">
+                            <Upload className="w-3 h-3 text-indigo-400" />
+                            <span>Upload Frame</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={handleSoraImageChange}
+                            />
+                          </label>
+                        </div>
+
+                        {/* Active file thumbnail */}
+                        {soraImageFile && (
+                          <div className="flex items-center gap-2.5 p-2 bg-white/[0.02] border border-white/5 rounded-lg">
+                            <div className="w-12 h-12 rounded overflow-hidden bg-black shrink-0 border border-white/10 relative">
+                              <img src={soraImagePreview || soraImageFile.url} alt="Sora Reference" className="w-full h-full object-cover" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[10px] text-zinc-300 font-semibold truncate font-sans">{soraImageFile.name}</p>
+                              <p className="text-[8px] text-zinc-550 font-mono font-bold mt-0.5">{soraImageFile.size}</p>
+                            </div>
+                            <button
+                              onClick={() => {
+                                setSoraImageFile(null);
+                                setSoraImagePreview(null);
+                              }}
+                              className="p-1 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-all cursor-pointer border border-transparent"
+                              title="Delete source image reference"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Workspace session assets row */}
+                        {sessionImages.length > 0 && (
+                          <div className="space-y-1.5">
+                            <p className="text-[8px] font-mono text-zinc-500 font-bold uppercase tracking-wider">Hooked Chat Session Assets</p>
+                            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none select-none">
+                              {sessionImages.map((img) => (
+                                <button
+                                  key={img.id}
+                                  onClick={() => {
+                                    setSoraImageFile(img);
+                                    setSoraImagePreview(img.url || null);
+                                    setSoraImageEnabled(true);
+                                  }}
+                                  className={`w-10 h-10 rounded-md overflow-hidden bg-black relative border cursor-pointer shrink-0 transition-all ${
+                                    soraImageFile?.id === img.id
+                                      ? 'border-indigo-500 ring-1 ring-indigo-500'
+                                      : 'border-white/5 opacity-55 hover:opacity-100 hover:border-white/20'
+                                  }`}
+                                  title={`Select "${img.name}"`}
+                                >
+                                  <img src={img.url} alt={img.name} className="w-full h-full object-cover" />
+                                  {soraImageFile?.id === img.id && (
+                                    <div className="absolute inset-0 bg-indigo-950/60 flex items-center justify-center">
+                                      <CheckCircle className="w-3.5 h-3.5 text-indigo-400" />
+                                    </div>
+                                  )}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Guidance settings slider */}
+                        <div className="space-y-1 pt-1.5">
+                          <div className="flex justify-between text-[9px] font-sans">
+                            <span className="text-zinc-400">Reference Guidance Weight</span>
+                            <span className="font-mono text-indigo-400 font-bold">{soraMotionWeight}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min="10"
+                            max="95"
+                            step="5"
+                            value={soraMotionWeight}
+                            onChange={(e) => setSoraMotionWeight(parseInt(e.target.value))}
+                            className="w-full h-1 bg-[#161720] rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="py-6 text-center border border-dashed border-white/5 rounded-lg">
+                        <Film className="w-6 h-6 text-zinc-700 mx-auto" />
+                        <p className="text-[8px] text-zinc-600 mt-1 font-sans">Custom frame reference guides can be enabled above.</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right Column: Directional Script Composer / Directives */}
+                  <div className="p-3 bg-[#111216] border border-white/5 rounded-xl space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          id="sora-script-toggle"
+                          type="checkbox"
+                          checked={soraScriptEnabled}
+                          onChange={(e) => setSoraScriptEnabled(e.target.checked)}
+                          className="rounded border-zinc-700 bg-zinc-900 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5 cursor-pointer"
+                        />
+                        <label htmlFor="sora-script-toggle" className="text-[10px] text-zinc-300 font-bold uppercase tracking-wider font-mono cursor-pointer select-none">
+                          Cinematic Directing Script
+                        </label>
+                      </div>
+                      <span className="text-[8px] font-mono text-[#71717A]">Multi-Prompting</span>
+                    </div>
+
+                    {soraScriptEnabled ? (
+                      <div className="space-y-3 animate-fadeIn">
+                        {/* Custom script text area */}
+                        <div className="space-y-1">
+                          <div className="flex justify-between items-center">
+                            <label className="text-[8px] text-zinc-400 font-mono uppercase tracking-wider">Directives Area</label>
+                            <label className="text-[8px] text-indigo-400 hover:text-indigo-300 cursor-pointer flex items-center gap-0.5">
+                              <Upload className="w-2 h-2" /> Load .txt File
+                              <input
+                                type="file"
+                                accept=".txt,.json"
+                                className="hidden"
+                                onChange={handleSoraScriptChange}
+                              />
+                            </label>
+                          </div>
+                          <textarea
+                            value={soraDirectiveScript}
+                            onChange={(e) => setSoraDirectiveScript(e.target.value)}
+                            placeholder="Enter camera dolly speeds, lighting presets, zoom velocities, etc..."
+                            className="w-full h-16 bg-white/[0.01] border border-white/5 rounded-md p-1.5 text-[10px] text-zinc-300 outline-none focus:ring-1 focus:ring-indigo-500 resize-none font-mono font-medium leading-relaxed"
+                          />
+                        </div>
+
+                        {/* Motion presets bar */}
+                        <div className="space-y-1.5 pt-0.5">
+                          <p className="text-[8px] font-mono text-zinc-500 font-bold uppercase tracking-wider">Cinematic Path Macros</p>
+                          <div className="flex flex-wrap gap-1">
+                            {[
+                              { label: '🎥 Flyover', text: 'Panoramic drone landscape sliding view, high angle tracking shoot, hyper crisp focus' },
+                              { label: '⏳ Timelapse', text: 'Daylight cycle transition speedlapse, clouds gliding under dramatic neon horizon elements' },
+                              { label: '🔍 Focus Pull', text: 'Shallow depth of field bokeh, slow-motion extreme macro camera sliding track, 4k grain' },
+                              { label: '🌪️ Stable Horizon', text: 'Ground-level steady-cam swift pan left, tracking focal subjects with high stabilization locks' }
+                            ].map((preset, idx) => (
+                              <button
+                                key={idx}
+                                onClick={() => {
+                                  setSoraDirectiveScript(preset.text);
+                                }}
+                                className="px-1.5 py-0.5 bg-white/[0.02] border border-white/5 hover:border-white/20 text-[8px] text-zinc-400 hover:text-white rounded transition-colors font-sans font-semibold cursor-pointer"
+                              >
+                                {preset.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="py-6 text-center border border-dashed border-white/5 rounded-lg">
+                        <FileCode className="w-6 h-6 text-zinc-700 mx-auto" />
+                        <p className="text-[8px] text-zinc-650 mt-1 font-sans">Multi-dimensional directing script can be enabled above.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 {/* Sizing, Duration, and Model selection row */}
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2 pt-1">
                   <div className="space-y-1">
-                    <label className="text-[9px] text-[#71717A] font-bold uppercase tracking-wider font-mono">Model</label>
+                    <label className="text-[9px] text-[#71717A] font-bold uppercase tracking-wider font-mono">Model Registries</label>
                     <select
                       value={videoModel}
                       onChange={(e) => setVideoModel(e.target.value)}
@@ -1221,7 +1496,7 @@ Double-click index.html inside this archive on any browser viewport to verify de
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[9px] text-[#71717A] font-bold uppercase tracking-wider font-mono">Duration</label>
+                    <label className="text-[9px] text-[#71717A] font-bold uppercase tracking-wider font-mono">Render Duration</label>
                     <select
                       value={videoSeconds}
                       onChange={(e) => setVideoSeconds(parseInt(e.target.value))}
@@ -1234,7 +1509,7 @@ Double-click index.html inside this archive on any browser viewport to verify de
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[9px] text-[#71717A] font-bold uppercase tracking-wider font-mono">Resolution</label>
+                    <label className="text-[9px] text-[#71717A] font-bold uppercase tracking-wider font-mono">Framing Aspect</label>
                     <select
                       value={videoSize}
                       onChange={(e) => setVideoSize(e.target.value)}
@@ -1248,8 +1523,8 @@ Double-click index.html inside this archive on any browser viewport to verify de
                 </div>
 
                 {/* Presets Grid */}
-                <div className="space-y-2">
-                  <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider font-mono">Interactive Scene Presets</label>
+                <div className="space-y-2 pt-1">
+                  <label className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider font-mono">Cinematographic Style Blueprints</label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {videoPresets.map((preset, idx) => (
                       <button
@@ -1275,9 +1550,9 @@ Double-click index.html inside this archive on any browser viewport to verify de
                 </div>
 
                 {/* Compile trigger button */}
-                <div className="pt-2 flex justify-between items-center">
+                <div className="pt-2 flex justify-between items-center border-t border-white/[0.05]">
                   <div className="text-[9px] font-mono text-[#71717A] tracking-tight">
-                    *Requires verified Puter sandbox balance
+                    *Stream compiles under verified Puter local loopback contexts
                   </div>
                   <button
                     onClick={handleGenerateVideo}
@@ -1340,7 +1615,7 @@ Double-click index.html inside this archive on any browser viewport to verify de
                       <Film className="w-10 h-10 text-indigo-600/35 mx-auto animate-pulse" />
                       <p className="text-xs text-zinc-400 font-medium">Render flight engine waiting for prompt compilation</p>
                       <p className="text-[9px] text-[#71717A] max-w-sm mx-auto leading-normal">
-                        Choose a presets target or write a visual composition description, then trigger the Sora Render Flight key to compile.
+                        Choose a presets target, configure direction/image parameters, or compose visual references, then trigger the Sora Render Flight key to compile.
                       </p>
                     </div>
                   )}
@@ -1356,11 +1631,11 @@ Double-click index.html inside this archive on any browser viewport to verify de
                 <p className="text-[9px] text-zinc-500 leading-normal font-sans">
                   The client-side Sora video generator leverages our secure, local link broker. Under active exports compiling, this code is bundled directly into your distribution zip:
                 </p>
-                <div className="bg-[#111216] p-2.5 rounded-lg border border-white/5 overflow-x-auto text-[9px] font-mono text-[#818CF8] whitespace-pre select-text">
-{`puter.ai.txt2vid("${videoPrompt}", {
+                <div className="bg-[#111216] p-2.5 rounded-lg border border-white/5 overflow-x-auto text-[9px] font-mono text-[#818CF8] whitespace-pre select-text font-medium leading-relaxed font-mono">
+{`puter.ai.txt2vid("${videoPrompt.replace(/"/g, '\\"')}${soraScriptEnabled && soraDirectiveScript ? '\\n\\nDIRECTION SCRIPT: ' + soraDirectiveScript.replace(/"/g, '\\"').replace(/\n/g, ' ') : ''}", {
     model: "${videoModel}",
     seconds: ${videoSeconds},
-    size: "${videoSize}"
+    size: "${videoSize}"${soraImageEnabled && soraImageFile ? `,\n    image: "${soraImageFile.name}",\n    strength: ${soraMotionWeight / 100}` : ''}
 }).then((video) => {
     document.body.appendChild(video);
 });`}

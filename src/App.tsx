@@ -845,6 +845,7 @@ ${fileContent}`;
               isGenerating={isGenerating}
               onClearChat={handleClearChat}
               user={user}
+              onSelectModelId={(id) => updateCurrentSession({ modelId: id })}
             />
           )}
 
